@@ -23,6 +23,32 @@ type databaseConfig struct {
 	Max  int    `json:"max_connections"`
 }
 
+func TestLoadFormatAliases(t *testing.T) {
+	tests := []struct {
+		filename string
+		content  string
+	}{
+		{"config.yml", "name: Zenith\n"},
+		{"config.env", "NAME=Zenith\n"},
+		{"config.dotenv", "NAME=Zenith\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.filename, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), tt.filename)
+			if err := os.WriteFile(path, []byte(tt.content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			var got struct{ Name string }
+			if err := Load(path, &got); err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			if got.Name != "Zenith" {
+				t.Fatalf("Name = %q, want Zenith", got.Name)
+			}
+		})
+	}
+}
+
 func TestLoadJSONFileIntoStruct(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	content := []byte(`{

@@ -2,6 +2,7 @@ package dotenv
 
 import (
 	stderrors "errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -100,6 +101,7 @@ func TestEndecRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Encode() error = %v", err)
 	}
+
 	if !strings.Contains(string(encoded), `MESSAGE="line one\nline two"`) {
 		t.Fatalf("Encode() did not quote newline value: %q", encoded)
 	}
@@ -110,5 +112,55 @@ func TestEndecRoundTrip(t *testing.T) {
 	}
 	if decoded["MESSAGE"] != input["MESSAGE"] {
 		t.Fatalf("round trip value = %q, want %q", decoded["MESSAGE"], input["MESSAGE"])
+	}
+}
+
+func TestEndecRoundTripLongValues(t *testing.T) {
+	input := map[string]any{
+		"LONG":    strings.Repeat("x", 70*1024),
+		"SPECIAL": "quote \" slash \\\n# text",
+	}
+
+	codec := Endec{}
+	encoded, err := codec.Encode(input)
+	if err != nil {
+		t.Fatalf("Encode() error = %v", err)
+	}
+	var decoded map[string]any
+	if err := codec.Decode(encoded, &decoded); err != nil {
+		t.Fatalf("Decode() error = %v", err)
+	}
+	if !reflect.DeepEqual(decoded, input) {
+		t.Fatal("round-trip values differ from input")
+	}
+}
+
+func TestEndecDecodeLiteralSyntax(t *testing.T) {
+	tests := []struct {
+		input string
+		want  string
+	}{
+		{"KEY='value'", "'value'"},
+		{"KEY=value # comment", "value # comment"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			var got map[string]any
+			if err := (Endec{}).Decode([]byte(tt.input), &got); err != nil {
+				t.Fatalf("Decode() error = %v", err)
+			}
+			if got["KEY"] != tt.want {
+				t.Fatalf("Decode()[KEY] = %#v, want %q", got["KEY"], tt.want)
+			}
+		})
+	}
+}
+
+func TestEndecDecodeQuotedValuePreservesCause(t *testing.T) {
+	err := (Endec{}).Decode([]byte(`KEY="unterminated`), new(map[string]any))
+	assertConfigError(t, err, zenitherrors.ErrDecode)
+	var configErr *zenitherrors.ConfigError
+	if !stderrors.As(err, &configErr) || configErr.Cause() == nil {
+		t.Fatalf("Decode() error = %v, want preserved quote error", err)
 	}
 }

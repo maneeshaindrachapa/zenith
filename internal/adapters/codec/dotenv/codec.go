@@ -1,7 +1,6 @@
 package dotenv
 
 import (
-	"bufio"
 	"fmt"
 	"sort"
 	"strconv"
@@ -49,9 +48,9 @@ func (Endec) Decode(data []byte, v *map[string]any) error {
 		*v = make(map[string]any)
 	}
 
-	scanner := bufio.NewScanner(strings.NewReader(string(data)))
-	for lineNumber := 1; scanner.Scan(); lineNumber++ {
-		line := strings.TrimSpace(scanner.Text())
+	for index, rawLine := range strings.Split(string(data), "\n") {
+		lineNumber := index + 1
+		line := strings.TrimSpace(rawLine)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
@@ -74,9 +73,6 @@ func (Endec) Decode(data []byte, v *map[string]any) error {
 		(*v)[key] = value
 	}
 
-	if err := scanner.Err(); err != nil {
-		return zenitherrors.Wrap(zenitherrors.ErrDecode, "decode dotenv", err)
-	}
 	return nil
 }
 

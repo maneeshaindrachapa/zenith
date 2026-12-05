@@ -48,6 +48,7 @@ func TestEndecRoundTrip(t *testing.T) {
 	input := map[string]any{
 		"name":   "Zenith",
 		"nested": map[string]any{"version": 1},
+		"hosts":  []any{"a", "b"},
 	}
 
 	encoded, err := (Endec{}).Encode(input)
@@ -59,8 +60,13 @@ func TestEndecRoundTrip(t *testing.T) {
 	if err := (Endec{}).Decode(encoded, &decoded); err != nil {
 		t.Fatalf("Decode() error = %v", err)
 	}
-	if decoded["name"] != input["name"] {
-		t.Fatalf("round trip name = %v, want %v", decoded["name"], input["name"])
+	want := map[string]any{
+		"name":   "Zenith",
+		"nested": map[string]any{"version": float64(1)},
+		"hosts":  []any{"a", "b"},
+	}
+	if !reflect.DeepEqual(decoded, want) {
+		t.Fatalf("round trip = %#v, want %#v", decoded, want)
 	}
 }
 
@@ -84,6 +90,12 @@ func TestEndecErrors(t *testing.T) {
 		t.Error("Decode() expected an error for a nil destination")
 	} else {
 		assertConfigError(t, err, zenitherrors.ErrDecode)
+	}
+	err := (Endec{}).Decode([]byte(`{"nested":[1,}`), new(map[string]any))
+	assertConfigError(t, err, zenitherrors.ErrDecode)
+	var configErr *zenitherrors.ConfigError
+	if !stderrors.As(err, &configErr) || configErr.Cause() == nil {
+		t.Fatalf("Decode() error = %v, want preserved JSON cause", err)
 	}
 }
 
