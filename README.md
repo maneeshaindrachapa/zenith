@@ -1,24 +1,17 @@
-<div align="center">
-    <img src="./zenith-logo.png" width="80" alt="Zenith logo">
-    <br>
-    <h1><strong>Zenith</strong></h1>
-</div>
+# Zenith
 
-
-Zenith is a small Go configuration loader. It reads a config file, selects the correct decoder from the file extension, decodes the file into key-value data, and maps those values into a struct.
-
-The package currently supports JSON, dotenv, YAML, and TOML files through the default registry.
+Zenith is a Go configuration loader. It selects a decoder from a file's
+extension, decodes the configuration, and maps its values into a struct.
 
 ## Installation
 
-```
+```sh
 go get github.com/maneeshaindrachapa/zenith
 ```
 
-## Quick Usage
-### JSON Usage
+## Quick start
 
-Create a config file:
+Create `config.json`:
 
 ```json
 {
@@ -58,119 +51,41 @@ func main() {
 }
 ```
 
-You can also decode bytes directly when you already know the format:
+`Load` reads a file and chooses a decoder from its extension. Use `Decode` when
+you already have the bytes and know the format:
 
 ```go
-var cfg Config
-err := zenith.Decode([]byte(`{"name":"Zenith","port":8080}`), "json", &cfg)
+var decoded Config
+err := zenith.Decode([]byte(`{"name":"Zenith"}`), "json", &decoded)
 ```
 
-Strict mapping is available when unknown fields should fail fast:
+Both functions map into a non-nil pointer to a struct; they do not accept
+`map[string]any` as a target. To access decoded values directly, use
+`encoding.DecoderFor` and decode into a `map[string]any`.
 
-```go
-err := zenith.Load("config.json", &cfg, zenith.WithStrictMapping())
-```
+## Supported formats
 
-`Load` and `Decode` map into a non-nil pointer to a struct. They do not accept
-`map[string]any` as a target. To read the complete decoded document without
-struct mapping, use the public codec registry directly:
+The default registry supports JSON (`json`), dotenv (`dotenv`, `env`), YAML
+(`yaml`, `yml`), and TOML (`toml`). Zenith uses standards-compliant YAML and
+TOML libraries.
 
-```go
-package main
+Dotenv values may be unquoted or double-quoted. Single quotes and inline `#`
+text in unquoted values are literal. A double-quoted value must be a complete
+Go-quoted string without a trailing comment.
 
-import (
-    "fmt"
-    "log"
-    "os"
+## Struct mapping
 
-    "github.com/maneeshaindrachapa/zenith/encoding"
-)
+Zenith maps decoded values into exported struct fields. It recognizes the
+`zenith`, `json`, `env`, and `mapstructure` tags. Field names are matched
+case-insensitively after `_` and `-` are removed, so `max_connections`,
+`max-connections`, and `MaxConnections` can match the same field. A `-` tag
+excludes a field.
 
-func main() {
-    data, err := os.ReadFile("config.json")
-    if err != nil {
-        log.Fatal(err)
-    }
-
-    decoder, err := encoding.DecoderFor("json")
-    if err != nil {
-        log.Fatal(err)
-    }
-
-    values := make(map[string]any)
-    if err := decoder.Decode(data, &values); err != nil {
-        log.Fatal(err)
-    }
-
-    fmt.Printf("%#v\n", values)
-}
-```
-
-For a file whose format is identified by its extension, get the extension
-with `filepath.Ext(path)` and pass it to `encoding.DecoderFor`. The decoder
-returns the whole top-level document as `map[string]any`; nested objects and
-arrays remain nested maps and slices.
-
-By default, an explicit empty string in config overwrites the existing struct value. To keep existing values when the config value is `""`, use:
-
-```go
-err := zenith.Load("config.json", &cfg, zenith.WithPreserveExistingOnEmpty())
-```
-
-### Dotenv Usage
-
-Values may be unquoted or double-quoted. In unquoted values, single quotes and
-inline `#` text are literal. A double-quoted value must be a complete Go-quoted
-string without a trailing comment.
-
-```
-NAME="Zenith"
-PORT="8080"
-ENABLED="true"
-TIMEOUT="250ms"
-```
-
-```go
-type Config struct {
-	Name    string        `env:"NAME"`
-	Port    int           `env:"PORT"`
-	Enabled bool          `env:"ENABLED"`
-	Timeout time.Duration `env:"TIMEOUT"`
-}
-
-var cfg Config
-err := zenith.Load(".env", &cfg)
-```
-
-### Struct Mapping
-
-Zenith maps decoded values into exported struct fields.
-
-Supported tags:
-
-- `zenith`
-- `json`
-- `env`
-- `mapstructure`
-- `default`
-- `required`
-- `validate`
-
-Supported value types:
-
-- `string`
-- `bool`
-- signed and unsigned integers
-- floats
-- `time.Duration`
-- slices
-- nested structs
-- pointer fields
-- fields implementing `encoding.TextUnmarshaler`
-
-Field matching is normalized, so names such as `PORT`, `port`, `max_connections`, `max-connections`, and `MaxConnections` can map to the same field.
-
-Fields tagged with `json:"-"`, `env:"-"`, `zenith:"-"`, or `mapstructure:"-"` are ignored.
+Supported values include strings, booleans, signed and unsigned integers,
+floats, `time.Duration`, slices, nested structs, pointers, and fields that
+implement `encoding.TextUnmarshaler`. Values are checked before assignment;
+for example, fractional numbers are not truncated into integers and negative
+numbers are rejected for unsigned fields.
 
 Defaults and required values can be declared on fields:
 
@@ -182,151 +97,40 @@ type Config struct {
 }
 ```
 
-Required fields can be written as `required:"true"`, `validate:"required"`, or as an option in the `zenith` tag. Defaults are applied only when the field is missing from the decoded config.
+Required values can use `required:"true"`, `validate:"required"`, or
+`zenith:",required"`. Defaults apply only when a value is missing, not when it
+is explicitly empty. Implement `Validate() error` on the target struct for
+application-specific validation.
 
-For full config validation, implement `Validate() error` on the target struct:
-
-```go
-func (c *Config) Validate() error {
-	if c.Port <= 0 {
-		return fmt.Errorf("port must be positive")
-	}
-	return nil
-}
-```
-
-Mapping errors include nested paths, for example `database.max_connections`.
-
-#### Field Checks and Conversion
-
-Mapping is permissive about field names and common scalar representations, but
-it still checks values before assigning them:
-
-- Field names are matched case-insensitively after removing `_` and `-`.
-- Values can be converted to strings, booleans, signed and unsigned integers,
-    floats, `time.Duration`, and slices when the value is valid for the target
-    type. Fractional values are not silently truncated into integers, and
-    negative values are rejected for unsigned integers.
-- Nested structs and slices are checked recursively. Conversion failures
-    report the field path, such as `database.max_connections` or
-    `hosts[1]`.
-- Pointer fields are allocated when a value is present. Fields implementing
-    `encoding.TextUnmarshaler` can perform their own validation.
-- Exported fields are mapped. Unexported fields and fields tagged with `-`
-    are ignored.
-
-Use strict mapping when the configuration must not contain keys that are not
-represented by the target struct. Strict checking is recursive and reports the
-first unknown key in sorted order:
+Use strict mapping to reject configuration keys that do not match a struct
+field:
 
 ```go
-type Config struct {
-	Name string `json:"name"`
-}
-
 var cfg Config
 err := zenith.Load("config.json", &cfg, zenith.WithStrictMapping())
-if errors.Is(err, zenith.ErrUnknownField) {
-	// A key such as "logging.level" was not represented by Config.
-}
 ```
 
-Strict mapping does not make fields required. Mark fields explicitly with
-`required:"true"`, `validate:"required"`, or `zenith:",required"` when a
-value must be present and non-empty. Defaults apply only when a field is
-missing; they do not replace an explicitly supplied empty string.
+By default, an explicit empty string overwrites the existing struct value.
+Use `zenith.WithPreserveExistingOnEmpty()` to keep the existing value instead.
 
-### Error Handling
+## Errors
 
-Zenith wraps package-originated failures with one structured error type, `ConfigError`, plus sentinel kinds so callers can use `errors.Is` and `errors.As`. Lower-level causes are preserved:
+Zenith wraps package-originated errors in `ConfigError` and preserves lower
+level causes. Use `errors.Is` with the exported sentinels to handle common
+failure categories:
 
-```go
-err := zenith.Load("config.xml", &cfg)
-if errors.Is(err, zenith.ErrUnsupportedFormat) {
-	// no decoder is registered for this format
-}
-```
+- `ErrUnsupportedFormat`, `ErrMissingExtension`
+- `ErrReadFile`, `ErrEncode`, `ErrDecode`
+- `ErrInvalidTarget`, `ErrInvalidValue`, `ErrValidation`
+- `ErrUnknownField`, `ErrRequiredField`, `ErrRegistry`
 
-The exported sentinel kinds are:
+`ConfigError` also exposes error kind, field path, format, reason, and cause
+through the `Kinded`, `FieldPathed`, `Formatted`, `Reasoned`, and `Caused`
+interfaces.
 
-- `ErrUnsupportedFormat`: no decoder is registered for the requested format.
-- `ErrUnknownField`: strict mapping found a key with no matching struct field.
-- `ErrRequiredField`: a required field is missing or empty.
-- `ErrMissingExtension`: `Load` was given a path without a file extension.
-- `ErrReadFile`: the file could not be read.
-- `ErrEncode` and `ErrDecode`: encoding or decoding failed.
-- `ErrInvalidTarget`: the target is not a non-nil pointer to a struct.
-- `ErrInvalidValue`: a value cannot be converted or assigned to its field.
-- `ErrValidation`: the target's `Validate() error` method returned an error.
-- `ErrRegistry`: a codec registration request was invalid.
+## Custom codecs
 
-Strict mapping returns `ErrUnknownField` with the rejected field path:
-
-```go
-err := zenith.Load("config.json", &cfg, zenith.WithStrictMapping())
-
-var configErr *zenith.ConfigError
-if errors.As(err, &configErr) {
-    log.Println(configErr.FieldPath())
-}
-```
-
-Required fields return `ErrRequiredField`:
-
-```go
-var reasoned zenith.Reasoned
-if errors.As(err, &reasoned) {
-	log.Println(reasoned.ErrorReason())
-}
-```
-
-`ConfigError` also exposes the error metadata through small interfaces:
-
-- `zenith.Kinded` provides `ErrorKind()`.
-- `zenith.FieldPathed` provides `FieldPath()`.
-- `zenith.Formatted` provides `FormatName()`.
-- `zenith.Reasoned` provides `ErrorReason()`.
-- `zenith.Caused` provides `Cause()`.
-
-When an underlying library or filesystem operation fails, `ConfigError.Cause()`
-returns that lower-level error. You can inspect both the sentinel and the cause:
-
-```go
-err := zenith.Load("config.json", &cfg)
-if err != nil {
-    var configErr *zenith.ConfigError
-    if errors.As(err, &configErr) {
-        log.Printf("kind=%v path=%q format=%q reason=%q", configErr.ErrorKind(), configErr.FieldPath(), configErr.FormatName(), configErr.ErrorReason())
-        if cause := configErr.Cause(); cause != nil {
-            log.Printf("cause: %v", cause)
-        }
-    }
-    log.Fatal(err)
-}
-```
-
-## Supported Formats
-
-Default registered formats:
-
-- `json`
-- `dotenv`
-- `env`
-- `yaml`
-- `yml`
-- `toml`
-
-YAML and TOML are parsed with standards-compliant libraries and support the syntax defined by their respective formats.
-
-You can inspect the current registry:
-
-```go
-formats := encoding.RegisteredFormats()
-```
-
-### Registering a Custom Codec
-
-A codec implements both `Encode` and `Decode`:
+A codec implements `Encode` and `Decode`:
 
 ```go
 type Codec interface {
@@ -335,7 +139,7 @@ type Codec interface {
 }
 ```
 
-Register it by format name:
+Register it with the public encoding package:
 
 ```go
 import "github.com/maneeshaindrachapa/zenith/encoding"
@@ -343,142 +147,93 @@ import "github.com/maneeshaindrachapa/zenith/encoding"
 err := encoding.Register("custom", MyCodec{})
 ```
 
-After registration, `zenith.Load("config.custom", &cfg)` and `zenith.Decode(data, "custom", &cfg)` can use that codec.
+The registered format can then be used with `zenith.Load` or `zenith.Decode`.
 
 ## Architecture
 
-Zenith follows a hexagonal architecture style, also called ports and adapters. The public API is intentionally thin, and the application service depends on interfaces, not concrete implementations. Concrete details live outside the application core as adapters.
-
-```mermaid
-flowchart TD
-    Caller["caller"]
-    API["zenith.Load / zenith.Decode\n(zenith.go)"]
-    Loader["config.Loader\ninternal/app/config"]
-    FR["ports.FileReader"]
-    DR["ports.DecoderRegistry"]
-    MP["ports.Mapper"]
-
-    Caller --> API --> Loader
-    Loader --> FR
-    Loader --> DR
-    Loader --> MP
-
-    FR -.implemented by.-> FROS["filereader.OS\n(os.ReadFile)"]
-    DR -.implemented by.-> ENC["encoding.Registry\n(DefaultRegistry)"]
-    MP -.implemented by.-> MAP["mapper.Reflect\n(reflection-based mapping)"]
-
-    ENC --> JSONC["codec/json"]
-    ENC --> ENVC["codec/dotenv"]
-    ENC --> TOMLC["codec/toml"]
-    ENC --> YAMLC["codec/yaml"]
-```
-
-### Layers
+Zenith keeps the loading use case independent of file access, decoding, and
+struct mapping. `zenith.go` is the composition root: it wires the loader to the
+default file reader, decoder registry, and mapper. The loader depends on ports;
+adapters provide their implementations.
 
 ```mermaid
 flowchart LR
-    subgraph root["module root"]
-        Z["zenith.go\n(composition layer)"]
-        subgraph ENC["encoding/"]
-            C["codec.go\n(public registry facade)"]
+    Caller["Application"]
+
+    subgraph Public["Public packages and composition"]
+        API["zenith.Load / zenith.Decode<br/>zenith.go"]
+        Registry["encoding.Registry<br/>public registry facade"]
+    end
+
+    subgraph Core["Application core"]
+        Loader["config.Loader<br/>internal/app/config"]
+        subgraph Ports["Ports · internal/ports"]
+            FilePort["FileReader"]
+            DecoderPort["DecoderRegistry"]
+            MapperPort["Mapper"]
         end
     end
 
-    subgraph INT["internal/"]
-        subgraph PORTS["ports/"]
-            P["codec.go\nFileReader · DecoderRegistry\nMapper · Codec"]
-        end
-        subgraph APP["app/config/"]
-            L["loader.go\nLoader (use case)"]
-        end
-        subgraph ADAPTERS["adapters/"]
-            direction TB
-            CODEC["codec/\ndotenv · json · toml · yaml"]
-            FILE["filereader/\nOS"]
-            MAPPER["mapper/\nReflect"]
+    subgraph Adapters["Implementations"]
+        FileReader["filereader.OS"]
+        Mapper["mapper.Reflect"]
+        subgraph Codecs["Format codecs · internal/adapters/codec"]
+            JSON["JSON"]
+            Dotenv["dotenv"]
+            YAML["YAML"]
+            TOML["TOML"]
         end
     end
 
-    Z --> ENC
-    Z --> APP
-    Z --> ADAPTERS
-    APP --> PORTS
-    ADAPTERS -. implements .-> PORTS
-    ENC -. wraps .-> CODEC
+    Caller --> API
+    API --> Loader
+    API -. "wires defaults" .-> FileReader
+    API -. "wires defaults" .-> Registry
+    API -. "wires defaults" .-> Mapper
+    Loader --> FilePort
+    Loader --> DecoderPort
+    Loader --> MapperPort
+    FileReader -. "implements" .-> FilePort
+    Registry -. "implements" .-> DecoderPort
+    Mapper -. "implements" .-> MapperPort
+    Registry --> JSON
+    Registry --> Dotenv
+    Registry --> YAML
+    Registry --> TOML
 ```
 
-### How The Pieces Connect
-
-`zenith.go` is the composition layer. It wires the default implementation together:
-
-- `filereader.OS{}` reads files from disk.
-- `encoding.DefaultRegistry()` finds decoders by format.
-- `mapper.Reflect{}` maps decoded values into structs.
-- `config.Loader` coordinates those ports.
-
-`internal/ports` defines the boundaries:
-
-- `FileReader` reads bytes from a path.
-- `DecoderRegistry` returns a decoder for a format.
-- `Decoder` parses bytes into `map[string]any`.
-- `Mapper` maps decoded values into a struct.
-
-`internal/app/config` contains the use case, shown here for `zenith.Load`:
+When `Load` runs, the loader reads the file, resolves a decoder from the
+extension, decodes the bytes, and maps the resulting values into the target:
 
 ```mermaid
 sequenceDiagram
     participant Caller
-    participant zenith as zenith.Load
+    participant API as zenith.Load
     participant Loader as config.Loader
-    participant FileReader as ports.FileReader
-    participant Registry as ports.DecoderRegistry
-    participant Decoder as ports.Decoder
-    participant Mapper as ports.Mapper
+    participant Reader as FileReader
+    participant Registry as DecoderRegistry
+    participant Decoder
+    participant Mapper
 
-    Caller->>zenith: Load(path, &cfg)
-    zenith->>Loader: Load(path, target)
+    Caller->>API: Load(path, &cfg)
+    API->>Loader: Load(path, target)
     Loader->>Loader: format = filepath.Ext(path)
-    Loader->>FileReader: ReadFile(path)
-    FileReader-->>Loader: data, err
-    Loader->>Loader: Decode(data, format, target)
+    Loader->>Reader: ReadFile(path)
+    Reader-->>Loader: bytes
     Loader->>Registry: DecoderFor(format)
     Registry-->>Loader: decoder
-    Loader->>Decoder: Decode(data, &values)
-    Decoder-->>Loader: map[string]any
+    Loader->>Decoder: Decode(bytes, &values)
+    Decoder-->>Loader: decoded values
     Loader->>Mapper: MapToStruct(values, target)
-    Mapper-->>Loader: err
-    Loader-->>zenith: err
-    zenith-->>Caller: err
+    Mapper-->>Loader: result
+    Loader-->>API: result
+    API-->>Caller: result
 ```
-
-`internal/adapters` contains implementations:
-
-- Codec adapters handle format-specific parsing.
-- The file reader adapter uses `os.ReadFile`.
-- The mapper adapter uses reflection.
-
-`encoding` is a public registry facade. It exposes codec registration and lookup while keeping concrete codec implementations under `internal/adapters`.
-
-## Design Patterns Used
-
-- Hexagonal Architecture: keeps application logic independent from IO, decoding, and reflection details.
-- Ports and Adapters: ports define what the app needs; adapters provide how it is done.
-- Facade: `zenith.Load`, `zenith.Decode`, and the `encoding` package provide simple public entry points.
-- Registry: codecs are registered by format name, so the loader can choose the correct decoder dynamically.
-- Dependency Inversion: the loader depends on interfaces from `internal/ports`, not concrete implementations.
 
 ## Development
 
-Run all tests with package coverage:
+Run the test suite:
 
-```
+```sh
 make test
 ```
-
-Generate a coverage profile and function-level coverage report:
-
-```
-make coverage
-```
-
-The coverage profile is written to `coverage.out`.
