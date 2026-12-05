@@ -119,6 +119,10 @@ err := zenith.Load("config.json", &cfg, zenith.WithPreserveExistingOnEmpty())
 
 ### Dotenv Usage
 
+Values may be unquoted or double-quoted. In unquoted values, single quotes and
+inline `#` text are literal. A double-quoted value must be a complete Go-quoted
+string without a trailing comment.
+
 ```
 NAME="Zenith"
 PORT="8080"

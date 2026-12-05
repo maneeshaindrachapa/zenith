@@ -76,9 +76,10 @@ max_connections = 10
 func TestEndecRoundTrip(t *testing.T) {
 	codec := Endec{}
 	input := map[string]any{
-		"name":  "Zenith",
-		"ratio": 1.5,
-		"flags": []any{true, "stable"},
+		"name":   "Zenith",
+		"ratio":  1.5,
+		"flags":  []any{true, "stable"},
+		"nested": map[string]any{"enabled": true},
 	}
 
 	encoded, err := codec.Encode(input)
@@ -91,11 +92,8 @@ func TestEndecRoundTrip(t *testing.T) {
 		t.Fatalf("Decode() returned error: %v", err)
 	}
 
-	if decoded["name"] != input["name"] || decoded["ratio"] != input["ratio"] {
-		t.Fatalf("round trip decoded = %#v", decoded)
-	}
-	if !reflect.DeepEqual(decoded["flags"], []any{true, "stable"}) {
-		t.Fatalf("round trip flags = %#v", decoded["flags"])
+	if !reflect.DeepEqual(decoded, input) {
+		t.Fatalf("round trip = %#v, want %#v", decoded, input)
 	}
 }
 
@@ -122,6 +120,12 @@ func TestEndecErrors(t *testing.T) {
 		t.Fatal("Decode() returned nil error for nil destination")
 	} else {
 		assertConfigError(t, err, zenitherrors.ErrDecode)
+	}
+	err := (Endec{}).Decode([]byte("nested = [1,"), new(map[string]any))
+	assertConfigError(t, err, zenitherrors.ErrDecode)
+	var configErr *zenitherrors.ConfigError
+	if !stderrors.As(err, &configErr) || configErr.Cause() == nil {
+		t.Fatalf("Decode() error = %v, want preserved TOML cause", err)
 	}
 }
 
