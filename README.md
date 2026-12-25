@@ -1,15 +1,47 @@
 # Zenith
 
-Zenith is a Go configuration loader. It selects a decoder from a file's
-extension, decodes the configuration, and maps its values into a struct.
+Zenith helps Go applications read settings from a file instead of keeping them
+inside the application code. For example, a settings file can hold a server's
+port number or timeout.
 
-## Installation
+For non-developers: you edit the settings file; the application uses Zenith to
+read it. Zenith is a developer library, not a standalone app or settings editor.
+The application decides which settings are available.
+
+## Supported file formats
+
+| Format | File extensions |
+| --- | --- |
+| JSON | `.json` |
+| YAML | `.yaml`, `.yml` |
+| TOML | `.toml` |
+| dotenv | `.env`, `.dotenv` |
+
+## Compatibility and versioning
+
+- **Minimum Go version:** Go 1.26.1, as declared in `go.mod`.
+- **CI coverage:** tests and race checks run on Linux using the Go version in
+  `go.mod`. Newer Go versions and other operating systems are not currently
+  covered by a CI test matrix.
+- **Before version 1.0:** breaking public API changes may happen in minor releases
+  (for example, `0.1.x` to `0.2.0`). Patch releases are intended for compatible
+  fixes.
+- **From version 1.0:** the versioning policy follows semantic versioning:
+  patches fix bugs, minor releases add compatible features, and breaking public
+  API changes require a new major version.
+
+For production applications, pin a released version in your project's `go.mod`
+and review release notes before upgrading.
+
+## Developer quick start
+
+### Install
 
 ```sh
 go get github.com/maneeshaindrachapa/zenith
 ```
 
-## Quick start
+### Load a settings file
 
 Create `config.json`:
 
@@ -63,17 +95,21 @@ Both functions map into a non-nil pointer to a struct; they do not accept
 `map[string]any` as a target. To access decoded values directly, use
 `encoding.DecoderFor` and decode into a `map[string]any`.
 
-## Supported formats
+## Developer reference
 
-The default registry supports JSON (`json`), dotenv (`dotenv`, `env`), YAML
-(`yaml`, `yml`), and TOML (`toml`). Zenith uses standards-compliant YAML and
-TOML libraries.
+<details>
+<summary>Field mapping, validation, errors, and custom formats</summary>
+
+### Input formats
+
+When using `Decode`, format names are `json`, `yaml` (or `yml`), `toml`, and
+`dotenv` (or `env`).
 
 Dotenv values may be unquoted or double-quoted. Single quotes and inline `#`
 text in unquoted values are literal. A double-quoted value must be a complete
 Go-quoted string without a trailing comment.
 
-## Struct mapping
+### Field mapping and validation
 
 Zenith maps decoded values into exported struct fields. It recognizes the
 `zenith`, `json`, `env`, and `mapstructure` tags. Field names are matched
@@ -113,7 +149,7 @@ err := zenith.Load("config.json", &cfg, zenith.WithStrictMapping())
 By default, an explicit empty string overwrites the existing struct value.
 Use `zenith.WithPreserveExistingOnEmpty()` to keep the existing value instead.
 
-## Errors
+### Errors
 
 Zenith wraps package-originated errors in `ConfigError` and preserves lower
 level causes. Use `errors.Is` with the exported sentinels to handle common
@@ -128,7 +164,7 @@ failure categories:
 through the `Kinded`, `FieldPathed`, `Formatted`, `Reasoned`, and `Caused`
 interfaces.
 
-## Custom codecs
+### Custom codecs
 
 A codec implements `Encode` and `Decode`:
 
@@ -153,91 +189,17 @@ Codec registration, lookup, and format enumeration are safe for concurrent use.
 Custom codecs must provide their own synchronization if their `Encode` or
 `Decode` methods access shared mutable state.
 
-## Architecture
+</details>
 
-Zenith keeps the loading use case independent of file access, decoding, and
-struct mapping. `zenith.go` is the composition root: it wires the loader to the
-default file reader, decoder registry, and mapper. The loader depends on ports;
-adapters provide their implementations.
+## Contributing
 
-```mermaid
-flowchart LR
-    Caller["Application"]
+Loading follows four steps: read the file, choose a decoder from its extension,
+decode the settings, and copy them into the Go struct. File reading, decoding,
+and field mapping have separate implementations.
 
-    subgraph Public["Public packages and composition"]
-        API["zenith.Load / zenith.Decode<br/>zenith.go"]
-        Registry["encoding.Registry<br/>public registry facade"]
-    end
-
-    subgraph Core["Application core"]
-        Loader["config.Loader<br/>internal/app/config"]
-        subgraph Ports["Ports · internal/ports"]
-            FilePort["FileReader"]
-            DecoderPort["DecoderRegistry"]
-            MapperPort["Mapper"]
-        end
-    end
-
-    subgraph Adapters["Implementations"]
-        FileReader["filereader.OS"]
-        Mapper["mapper.Reflect"]
-        subgraph Codecs["Format codecs · internal/adapters/codec"]
-            JSON["JSON"]
-            Dotenv["dotenv"]
-            YAML["YAML"]
-            TOML["TOML"]
-        end
-    end
-
-    Caller --> API
-    API --> Loader
-    API -. "wires defaults" .-> FileReader
-    API -. "wires defaults" .-> Registry
-    API -. "wires defaults" .-> Mapper
-    Loader --> FilePort
-    Loader --> DecoderPort
-    Loader --> MapperPort
-    FileReader -. "implements" .-> FilePort
-    Registry -. "implements" .-> DecoderPort
-    Mapper -. "implements" .-> MapperPort
-    Registry --> JSON
-    Registry --> Dotenv
-    Registry --> YAML
-    Registry --> TOML
-```
-
-When `Load` runs, the loader reads the file, resolves a decoder from the
-extension, decodes the bytes, and maps the resulting values into the target:
-
-```mermaid
-sequenceDiagram
-    participant Caller
-    participant API as zenith.Load
-    participant Loader as config.Loader
-    participant Reader as FileReader
-    participant Registry as DecoderRegistry
-    participant Decoder
-    participant Mapper
-
-    Caller->>API: Load(path, &cfg)
-    API->>Loader: Load(path, target)
-    Loader->>Loader: format = filepath.Ext(path)
-    Loader->>Reader: ReadFile(path)
-    Reader-->>Loader: bytes
-    Loader->>Registry: DecoderFor(format)
-    Registry-->>Loader: decoder
-    Loader->>Decoder: Decode(bytes, &values)
-    Decoder-->>Loader: decoded values
-    Loader->>Mapper: MapToStruct(values, target)
-    Mapper-->>Loader: result
-    Loader-->>API: result
-    API-->>Caller: result
-```
-
-## Development
-
-Run the test suite:
+Run the tests and race checks:
 
 ```sh
 make test
+go test -race ./...
 ```
