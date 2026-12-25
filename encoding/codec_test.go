@@ -3,6 +3,8 @@ package encoding
 import (
 	"errors"
 	"reflect"
+	"sort"
+	"sync"
 	"testing"
 )
 
@@ -42,7 +44,11 @@ func TestRegister(t *testing.T) {
 	if err := Register(" custom-test ", codec); err != nil {
 		t.Fatalf("Register() returned error: %v", err)
 	}
-	defer delete(codecs, "custom-test")
+	t.Cleanup(func() {
+		codecsMu.Lock()
+		delete(codecs, "custom-test")
+		codecsMu.Unlock()
+	})
 
 	got, err := CodecFor("custom-test")
 	if err != nil {
@@ -89,4 +95,57 @@ func TestRegisteredFormats(t *testing.T) {
 	if got := RegisteredFormats(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("RegisteredFormats() = %#v, want %#v", got, want)
 	}
+}
+
+func TestRegistryConcurrentAccess(t *testing.T) {
+	const format = "concurrent-test"
+	codec := testCodec{}
+	if err := Register(format, codec); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		codecsMu.Lock()
+		delete(codecs, format)
+		codecsMu.Unlock()
+	})
+
+	start := make(chan struct{})
+	var workers sync.WaitGroup
+	for range 4 {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			<-start
+			for range 100 {
+				if err := Register(format, codec); err != nil {
+					t.Errorf("Register() returned error: %v", err)
+					return
+				}
+				if got, err := CodecFor(format); err != nil || got != codec {
+					t.Errorf("CodecFor() = %#v, %v; want %#v, nil", got, err, codec)
+					return
+				}
+				if got, err := EncoderFor(format); err != nil || got != codec {
+					t.Errorf("EncoderFor() = %#v, %v; want %#v, nil", got, err, codec)
+					return
+				}
+				if got, err := DecoderFor(format); err != nil || got != codec {
+					t.Errorf("DecoderFor() = %#v, %v; want %#v, nil", got, err, codec)
+					return
+				}
+				formats := RegisteredFormats()
+				if !sort.StringsAreSorted(formats) {
+					t.Errorf("RegisteredFormats() returned unsorted formats: %v", formats)
+					return
+				}
+				index := sort.SearchStrings(formats, format)
+				if index == len(formats) || formats[index] != format {
+					t.Errorf("RegisteredFormats() = %v, missing %q", formats, format)
+					return
+				}
+			}
+		}()
+	}
+	close(start)
+	workers.Wait()
 }

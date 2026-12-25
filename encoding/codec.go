@@ -3,6 +3,7 @@ package encoding
 import (
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/maneeshaindrachapa/zenith/internal/adapters/codec/dotenv"
 	zenith_json "github.com/maneeshaindrachapa/zenith/internal/adapters/codec/json"
@@ -30,6 +31,8 @@ var (
 
 // ConfigError describes structured Zenith configuration errors.
 type ConfigError = zenitherrors.ConfigError
+
+var codecsMu sync.RWMutex
 
 // codecs stores the built-in and user-registered codecs by normalized format.
 var codecs = map[string]Codec{
@@ -61,7 +64,9 @@ func (Registry) Register(format string, codec Codec) error {
 		return &zenitherrors.ConfigError{Kind: zenitherrors.ErrRegistry, Operation: "register codec", Format: name, Reason: "codec is nil"}
 	}
 
+	codecsMu.Lock()
 	codecs[name] = codec
+	codecsMu.Unlock()
 	return nil
 }
 
@@ -73,7 +78,9 @@ func CodecFor(format string) (Codec, error) {
 // CodecFor returns the codec registered for format.
 func (Registry) CodecFor(format string) (Codec, error) {
 	name := normalizeFormat(format)
+	codecsMu.RLock()
 	codec, ok := codecs[name]
+	codecsMu.RUnlock()
 	if !ok {
 		return nil, zenitherrors.NewUnsupportedFormat(format)
 	}
@@ -107,10 +114,12 @@ func RegisteredFormats() []string {
 
 // RegisteredFormats returns the registered format names in sorted order.
 func (Registry) RegisteredFormats() []string {
+	codecsMu.RLock()
 	formats := make([]string, 0, len(codecs))
 	for format := range codecs {
 		formats = append(formats, format)
 	}
+	codecsMu.RUnlock()
 	sort.Strings(formats)
 	return formats
 }

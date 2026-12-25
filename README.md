@@ -149,6 +149,10 @@ err := encoding.Register("custom", MyCodec{})
 
 The registered format can then be used with `zenith.Load` or `zenith.Decode`.
 
+Codec registration, lookup, and format enumeration are safe for concurrent use.
+Custom codecs must provide their own synchronization if their `Encode` or
+`Decode` methods access shared mutable state.
+
 ## Architecture
 
 Zenith keeps the loading use case independent of file access, decoding, and
