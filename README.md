@@ -1,5 +1,8 @@
 # Zenith
 
+<a href="https://github.com/maneeshaindrachapa/zenith/actions/workflows/test-coverage.yml"><img src="https://github.com/maneeshaindrachapa/zenith/actions/workflows/test-coverage.yml/badge.svg" alt="test-coverage" /></a>
+<a href="https://github.com/maneeshaindrachapa/zenith/blob/main/LICENSE"><img src="https://img.shields.io/github/license/maneeshaindrachapa/zenith" alt="License" /></a>
+
 Zenith helps Go applications read settings from a file instead of keeping them
 inside the application code. For example, a settings file can hold a server's
 port number or timeout.
