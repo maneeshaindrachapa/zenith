@@ -5,7 +5,7 @@ COVERPKG ?= ./...
 COVERAGE_THRESHOLD ?= 90
 FUZZ_TIME ?= 10s
 
-.PHONY: test coverage check-coverage fuzz
+.PHONY: test coverage check-coverage fuzz setup-hooks test-hooks
 
 test:
 	mkdir -p $(GOCACHE)
@@ -36,3 +36,9 @@ fuzz:
 		GOCACHE=$(GOCACHE) $(GO) test ./internal/adapters/codec/$$format \
 			-run='^$$' -fuzz='^FuzzEndecDecode$$' -fuzztime=$(FUZZ_TIME) -parallel=2 || exit $$?; \
 	done
+
+setup-hooks:
+	git config --local core.hooksPath .githooks
+
+test-hooks:
+	sh scripts/commit-msg.test.sh

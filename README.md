@@ -193,6 +193,17 @@ Custom codecs must provide their own synchronization if their `Encode` or
 
 ## Contributing
 
+Enable the local commit-message hook once per clone:
+
+```sh
+make setup-hooks
+```
+
+Use Conventional Commits such as `feat: add config loader` or
+`fix(mapper): reject invalid values`. Scopes are optional; ticket IDs are not
+required. Use `!` before the colon for breaking changes. Git-generated merge,
+revert, and autosquash messages are also accepted. No commit template is needed.
+
 Loading follows four steps: read the file, choose a decoder from its extension,
 decode the settings, and copy them into the Go struct. File reading, decoding,
 and field mapping have separate implementations.
@@ -201,6 +212,7 @@ Run the tests and race checks:
 
 ```sh
 make test
+make test-hooks
 go test -race ./...
 make coverage
 make fuzz
