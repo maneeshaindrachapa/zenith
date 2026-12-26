@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/domain/errors"
 	"github.com/maneeshaindrachapa/zenith/internal/ports"
 )
 
@@ -21,6 +22,7 @@ type fakeFileReader struct {
 	readPath string
 }
 
+// ReadFile records the requested path and returns the configured data or error.
 func (f *fakeFileReader) ReadFile(path string) ([]byte, error) {
 	f.readPath = path
 	if f.err != nil {
@@ -35,6 +37,7 @@ type fakeDecoderRegistry struct {
 	format  string
 }
 
+// DecoderFor records the requested format and returns the configured decoder or error.
 func (f *fakeDecoderRegistry) DecoderFor(format string) (ports.Decoder, error) {
 	f.format = format
 	if f.err != nil {
@@ -48,6 +51,7 @@ type fakeDecoder struct {
 	err    error
 }
 
+// Decode returns the configured values or error without parsing the input.
 func (f fakeDecoder) Decode(_ []byte, values *map[string]any) error {
 	if f.err != nil {
 		return f.err
@@ -62,12 +66,20 @@ type fakeMapper struct {
 	target any
 }
 
+// MapToStruct records the values and target and returns the configured error.
 func (f *fakeMapper) MapToStruct(values map[string]any, target any) error {
 	f.values = values
 	f.target = target
 	return f.err
 }
 
+// MapSourcesToStruct records the target and returns the configured error.
+func (f *fakeMapper) MapSourcesToStruct(sources []map[string]any, target any) error {
+	f.target = target
+	return f.err
+}
+
+// TestLoaderLoad verifies the file, decoder, and mapper receive the expected inputs.
 func TestLoaderLoad(t *testing.T) {
 	files := &fakeFileReader{data: []byte(`{"name":"Zenith"}`)}
 	decoders := &fakeDecoderRegistry{
@@ -97,6 +109,7 @@ func TestLoaderLoad(t *testing.T) {
 	}
 }
 
+// TestLoaderDecode verifies decoded values are passed to the mapper.
 func TestLoaderDecode(t *testing.T) {
 	decoders := &fakeDecoderRegistry{
 		decoder: fakeDecoder{values: map[string]any{"enabled": true}},
@@ -119,6 +132,7 @@ func TestLoaderDecode(t *testing.T) {
 	}
 }
 
+// TestLoaderLoadErrors verifies file-loading failures are returned with their causes.
 func TestLoaderLoadErrors(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -163,6 +177,7 @@ func TestLoaderLoadErrors(t *testing.T) {
 	}
 }
 
+// TestLoaderDecodeErrors verifies lookup, decoding, and mapping errors retain their causes.
 func TestLoaderDecodeErrors(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -204,5 +219,28 @@ func TestLoaderDecodeErrors(t *testing.T) {
 				t.Fatalf("Decode() error = %v, want %v", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+// TestLoaderLoadSourcesWrapsMapperError checks the mapping error and decode error kind.
+func TestLoaderLoadSourcesWrapsMapperError(t *testing.T) {
+	loader := NewLoader(&fakeFileReader{}, &fakeDecoderRegistry{}, &fakeMapper{err: errMapping})
+	err := loader.LoadSources([]Source{{Valid: true, Format: "json"}}, &struct{}{})
+	if !errors.Is(err, errMapping) || !errors.Is(err, zenitherrors.ErrDecode) {
+		t.Fatalf("LoadSources() error = %v, want wrapped mapping and decode errors", err)
+	}
+}
+
+// TestLoaderLoadSourcesWrapsFileReadError checks error wrapping and that mapping is skipped.
+func TestLoaderLoadSourcesWrapsFileReadError(t *testing.T) {
+	files := &fakeFileReader{err: errRead}
+	mapper := &fakeMapper{}
+	loader := NewLoader(files, &fakeDecoderRegistry{}, mapper)
+	err := loader.LoadSources([]Source{{Valid: true, File: true, Path: "config.json"}}, &struct{}{})
+	if !errors.Is(err, errRead) || !errors.Is(err, zenitherrors.ErrReadFile) {
+		t.Fatalf("LoadSources() error = %v, want wrapped file-read error", err)
+	}
+	if files.readPath != "config.json" || mapper.target != nil {
+		t.Fatalf("read path = %q, mapper target = %#v", files.readPath, mapper.target)
 	}
 }

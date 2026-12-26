@@ -68,6 +68,31 @@ type options struct {
 	mapper mapper.Options
 }
 
+// Source is a configuration input created by FileSource or BytesSource.
+type Source struct {
+	source config.Source
+}
+
+// FileSource describes a configuration file whose extension selects its codec.
+func FileSource(path string) Source {
+	return Source{source: config.Source{Path: path, File: true, Valid: true}}
+}
+
+// BytesSource describes configuration data to decode using the named format.
+func BytesSource(data []byte, format string) Source {
+	return Source{source: config.Source{Data: data, Format: format, Valid: true}}
+}
+
+// LoadSources decodes and merges ordered sources, then maps and validates once.
+// Later sources override earlier sources.
+func LoadSources(sources []Source, target any, opts ...Option) error {
+	inputs := make([]config.Source, len(sources))
+	for i, source := range sources {
+		inputs[i] = source.source
+	}
+	return defaultLoader(opts...).LoadSources(inputs, target)
+}
+
 // Load reads path, decodes it using the file extension, and maps values into target.
 func Load(path string, target any, opts ...Option) error {
 	return defaultLoader(opts...).Load(path, target)
@@ -92,6 +117,7 @@ func WithPreserveExistingOnEmpty() Option {
 	}
 }
 
+// defaultLoader builds a loader with the standard adapters and mapping options.
 func defaultLoader(opts ...Option) config.Loader {
 	settings := options{}
 	for _, opt := range opts {

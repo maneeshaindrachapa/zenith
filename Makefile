@@ -19,7 +19,7 @@ benchmark:
 
 coverage:
 	mkdir -p $(GOCACHE)
-	GOCACHE=$(GOCACHE) $(GO) test -coverpkg=$(COVERPKG) -coverprofile=$(COVERAGE_PROFILE) ./...
+	GOCACHE=$(GOCACHE) $(GO) test -count=1 -coverpkg=$(COVERPKG) -coverprofile=$(COVERAGE_PROFILE) ./...
 	GOCACHE=$(GOCACHE) $(GO) tool cover -func=$(COVERAGE_PROFILE)
 	$(MAKE) check-coverage
 

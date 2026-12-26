@@ -92,6 +92,7 @@ Zenith: port=8080 enabled=true timeout=5s
 | --- | --- |
 | `zenith.Load(path, &cfg, opts...)` | Settings are in a file. Its extension selects the decoder. |
 | `zenith.Decode(data, format, &cfg, opts...)` | You already have the bytes and can name the format. |
+| `zenith.LoadSources(sources, &cfg, opts...)` | Merge ordered files and/or byte payloads before mapping. |
 
 Both functions require a non-nil pointer to a struct. They do not accept a map
 as the target. The following snippets reuse `Config` from the quick start and
@@ -115,6 +116,44 @@ fmt.Printf("%s: port=%d enabled=%t timeout=%s\n",
 Missing `port` and `timeout` use their defaults.
 `Load` resolves relative paths from the process's working directory, not from
 the Go source file. A path without an extension returns `ErrMissingExtension`.
+
+### Merge multiple sources
+
+Use `FileSource` for a file and `BytesSource` for bytes with an explicit
+format. Sources are applied in order: **later sources take precedence**.
+For example, starting with the quick-start `config.json`:
+
+```go
+var cfg Config
+sources := []zenith.Source{
+	zenith.FileSource("config.json"),
+	zenith.BytesSource([]byte("port = 9000\n"), "toml"),
+}
+if err := zenith.LoadSources(sources, &cfg, zenith.WithStrictMapping()); err != nil {
+	log.Fatal(err)
+}
+
+fmt.Println(cfg.Name, cfg.Port) // Zenith 9000
+```
+
+- Nested objects merge recursively. Later scalar values, lists, and nulls
+  replace earlier values; lists are not concatenated.
+- Field names and supported tag aliases identify the same field, including
+  case, underscore, and hyphen normalization. Ambiguous keys within one
+  source are rejected with `ErrInvalidValue`.
+- Sources are decoded and merged before mapping, so required fields may be
+  supplied by different sources. Defaults, strict mapping, and `Validate()`
+  apply once to the final result.
+- An explicit empty string or null overrides the earlier source value; the
+  usual empty/null mapping rules still apply. In particular, null leaves an
+  existing target field unchanged.
+- At least one source is required. File, format, and decode errors identify the
+  one-based source number and preserve their underlying error categories.
+  Decoding or merging errors leave the target untouched. As with `Load`,
+  mapping or validation errors may partially update it.
+
+`LoadSources` does not read process environment variables: an `env` source is
+dotenv-formatted data, not an environment override.
 
 ## File formats
 
@@ -379,7 +418,7 @@ load into the same target struct without application-level synchronization.
 
 Pin a released version in your application's go.mod and review release notes
 before upgrading. Zenith does not provide file watching, automatic reloads,
-configuration-source merging, or process-environment overrides.
+or process-environment overrides.
 
 ## Contributing
 
