@@ -409,7 +409,7 @@ revert, and autosquash messages are accepted.
 | `make fuzz FUZZ_TIME=1m` | Run a longer local fuzz campaign. |
 
 The [CI workflow](.github/workflows/ci.yml) runs on every pull request, push to
-`main`, and Monday at 06:00 UTC. It can also be started manually.
+`main`, and Monday at 00:00 UTC. It can also be started manually.
 
 - Unit tests, `go vet`, and race tests run on Linux, macOS, and Windows with
   both the minimum Go version from `go.mod` and the latest stable Go release.
