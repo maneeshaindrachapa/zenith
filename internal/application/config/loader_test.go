@@ -46,11 +46,9 @@ func (f *fakeDecoderRegistry) DecoderFor(format string) (ports.Decoder, error) {
 type fakeDecoder struct {
 	values map[string]any
 	err    error
-	data   []byte
 }
 
-func (f fakeDecoder) Decode(data []byte, values *map[string]any) error {
-	f.data = data
+func (f fakeDecoder) Decode(_ []byte, values *map[string]any) error {
 	if f.err != nil {
 		return f.err
 	}

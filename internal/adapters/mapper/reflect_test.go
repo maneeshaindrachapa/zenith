@@ -63,6 +63,9 @@ func TestReflectMapToStruct(t *testing.T) {
 	if err := (Reflect{}).MapToStruct(input, &got); err != nil {
 		t.Fatalf("MapToStruct() returned error: %v", err)
 	}
+	if got.unexported != "" {
+		t.Fatalf("MapToStruct() mapped an unexported field: %q", got.unexported)
+	}
 
 	want := reflectConfig{
 		Name:     "Zenith",

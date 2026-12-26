@@ -2,7 +2,7 @@
 
 Load configuration files into Go structs.
 
-[![test-coverage](https://github.com/maneeshaindrachapa/zenith/actions/workflows/test-coverage.yml/badge.svg)](https://github.com/maneeshaindrachapa/zenith/actions/workflows/test-coverage.yml)
+[![CI](https://github.com/maneeshaindrachapa/zenith/actions/workflows/ci.yml/badge.svg)](https://github.com/maneeshaindrachapa/zenith/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/maneeshaindrachapa/zenith)](https://github.com/maneeshaindrachapa/zenith/blob/main/LICENSE)
 
 Zenith is a Go library for reading JSON, YAML, TOML, and dotenv files.
@@ -400,9 +400,19 @@ revert, and autosquash messages are accepted.
 | `make test-hooks` | Check the commit-message hook. |
 | `go test -race ./...` | Detect data races, including concurrent registry access. |
 | `go vet ./...` | Run Go static analysis. |
+| `golangci-lint run --timeout=5m ./...` | Run Go lint checks across all packages. |
 | `make coverage` | Generate coverage.out and fail below 90% exact statement coverage. |
 | `make fuzz` | Fuzz each of the four parsers for 10 seconds with two workers. |
 | `make fuzz FUZZ_TIME=1m` | Run a longer local fuzz campaign. |
+
+CI runs unit tests, `go vet`, and golangci-lint on every pull request and push
+to `main`. Formatting, commit-message hook tests, race detection, parser
+fuzzing, and the 90% coverage gate also remain enabled. The lint job runs
+independently of the test job.
+
+For matching local lint results, install golangci-lint **v2.16.0** using the
+[official installation instructions](https://golangci-lint.run/docs/welcome/install/local/).
+CI pins this version and uses the Go version declared in `go.mod`.
 
 ### Project layout
 
