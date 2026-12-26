@@ -3,7 +3,7 @@ package json
 import (
 	"encoding/json"
 
-	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/errors"
+	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/domain/errors"
 )
 
 // Endec encodes and decodes JSON objects.

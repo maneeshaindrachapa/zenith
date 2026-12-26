@@ -9,7 +9,7 @@ import (
 	zenith_json "github.com/maneeshaindrachapa/zenith/internal/adapters/codec/json"
 	"github.com/maneeshaindrachapa/zenith/internal/adapters/codec/toml"
 	"github.com/maneeshaindrachapa/zenith/internal/adapters/codec/yaml"
-	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/errors"
+	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/domain/errors"
 	"github.com/maneeshaindrachapa/zenith/internal/ports"
 )
 

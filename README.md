@@ -406,20 +406,37 @@ revert, and autosquash messages are accepted.
 
 ### Project layout
 
+Zenith uses a lightweight hexagonal architecture: the configuration-loading
+use case depends on ports, not on filesystem or parser implementations.
+The public Go APIs are the entry points, and adapters implement the ports.
+
 ```text
 zenith/
-|-- zenith.go
-|-- zenith_test.go
-|-- encoding/
+|-- zenith.go                    # Public API and dependency wiring
+|-- zenith_test.go               # Public API tests
+|-- encoding/                   # Public codec API and shared registry
 |-- internal/
-|   |-- app/config/
-|   |-- ports/
-|   |-- adapters/
-|   `-- errors/
-|-- docs/assets/
-|-- scripts/
-|-- .githooks/
-|-- .github/workflows/
+|   |-- application/
+|   |   `-- config/              # Load and Decode use case
+|   |-- domain/
+|   |   `-- errors/              # Configuration error types and categories
+|   |-- ports/                   # Interfaces used by the application
+|   |   |-- codec.go
+|   |   |-- decoder_registry.go
+|   |   |-- file_reader.go
+|   |   `-- mapper.go
+|   `-- adapters/
+|       |-- codec/               # JSON, YAML, TOML, and dotenv parsers
+|       |   |-- json/
+|       |   |-- yaml/
+|       |   |-- toml/
+|       |   `-- dotenv/
+|       |-- filesystem/          # OS-backed FileReader
+|       `-- mapper/              # Reflection-based struct mapping
+|-- docs/assets/                 # README images
+|-- scripts/                     # Developer tooling and hook tests
+|-- .githooks/                   # Executable Git hooks
+|-- .github/workflows/           # CI configuration
 |-- go.mod
 |-- go.sum
 |-- Makefile
@@ -432,7 +449,21 @@ README images belong in [docs/assets](docs/assets); developer tooling belongs
 in [scripts](scripts); executable Git hooks belong in [.githooks](.githooks);
 CI configuration belongs in [.github/workflows](.github/workflows).
 
-[zenith.go](zenith.go) wires the public API to the loader, file reader, registry,
-and mapper. The use case lives in [internal/app/config](internal/app/config);
-interfaces live in [internal/ports](internal/ports); implementations live in
-[internal/adapters](internal/adapters).
+| Layer | Responsibility | Dependencies |
+| --- | --- | --- |
+| [domain/errors](internal/domain/errors) | Shared error types, categories, and causes. | Go standard library only. |
+| [ports](internal/ports) | Contracts for reading, decoding, registry lookup, and mapping. | Go standard library only. |
+| [application/config](internal/application/config) | Coordinates loading and decoding through injected ports. | Ports, domain errors, and the Go standard library. |
+| [adapters](internal/adapters) | Implements filesystem access, format parsing, and struct mapping. | Domain errors, the Go standard library, and parser libraries where needed. |
+| [zenith.go](zenith.go) and [encoding](encoding) | Public entry points and composition: construct and connect implementations. | Application, ports, domain errors, and adapters. |
+
+The application layer must not import adapters or the public entry points.
+Adapters must not import the application layer. Add a new integration by
+implementing an existing port, or define a small port when the use case needs
+a new capability. Wire implementations at the public entry points rather than
+inside the use case.
+
+This is a library, so it does not need a `cmd/` executable or empty controller,
+repository, and service directories. Public import paths remain
+`github.com/maneeshaindrachapa/zenith` and
+`github.com/maneeshaindrachapa/zenith/encoding`.

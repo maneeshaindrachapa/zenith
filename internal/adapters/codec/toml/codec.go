@@ -3,7 +3,7 @@ package toml
 import (
 	"github.com/pelletier/go-toml/v2"
 
-	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/errors"
+	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/domain/errors"
 )
 
 // Endec encodes and decodes TOML mapping data.

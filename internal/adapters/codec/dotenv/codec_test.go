@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/errors"
+	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/domain/errors"
 )
 
 func TestEndecEncode(t *testing.T) {

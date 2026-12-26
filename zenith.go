@@ -2,10 +2,10 @@ package zenith
 
 import (
 	"github.com/maneeshaindrachapa/zenith/encoding"
-	"github.com/maneeshaindrachapa/zenith/internal/adapters/filereader"
+	"github.com/maneeshaindrachapa/zenith/internal/adapters/filesystem"
 	"github.com/maneeshaindrachapa/zenith/internal/adapters/mapper"
-	"github.com/maneeshaindrachapa/zenith/internal/app/config"
-	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/errors"
+	"github.com/maneeshaindrachapa/zenith/internal/application/config"
+	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/domain/errors"
 )
 
 var (
@@ -100,5 +100,5 @@ func defaultLoader(opts ...Option) config.Loader {
 		}
 	}
 
-	return config.NewLoader(filereader.OS{}, encoding.DefaultRegistry(), mapper.Reflect{Options: settings.mapper})
+	return config.NewLoader(filesystem.OS{}, encoding.DefaultRegistry(), mapper.Reflect{Options: settings.mapper})
 }

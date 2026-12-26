@@ -1,4 +1,4 @@
-package filereader
+package filesystem
 
 import (
 	"errors"
@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/errors"
+	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/domain/errors"
 )
 
 func TestOSReadFile(t *testing.T) {

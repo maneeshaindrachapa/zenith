@@ -1,9 +1,9 @@
-package filereader
+package filesystem
 
 import (
 	"os"
 
-	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/errors"
+	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/domain/errors"
 )
 
 // OS reads files from the local filesystem.

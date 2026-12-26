@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/errors"
+	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/domain/errors"
 )
 
 type reflectConfig struct {

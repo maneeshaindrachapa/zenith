@@ -4,7 +4,7 @@ import (
 	stderrors "errors"
 	"path/filepath"
 
-	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/errors"
+	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/domain/errors"
 	"github.com/maneeshaindrachapa/zenith/internal/ports"
 )
 

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/errors"
+	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/domain/errors"
 )
 
 // Endec encodes and decodes dotenv key-value data.

@@ -5,7 +5,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/errors"
+	zenitherrors "github.com/maneeshaindrachapa/zenith/internal/domain/errors"
 )
 
 // Endec encodes and decodes YAML mapping data.
