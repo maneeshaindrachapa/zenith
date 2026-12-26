@@ -202,4 +202,11 @@ Run the tests and race checks:
 ```sh
 make test
 go test -race ./...
+make coverage
+make fuzz
 ```
+
+`make coverage` fails below 90% repository-wide statement coverage, using exact
+counts rather than rounded percentages. Fuzz seeds also run with the normal test
+suite. `make fuzz` fuzzes JSON, YAML, TOML, and dotenv for 10 seconds each with
+two workers per format. For a longer local run, use `make fuzz FUZZ_TIME=1m`.

@@ -1,6 +1,7 @@
 package json
 
 import (
+	"bytes"
 	stdjson "encoding/json"
 	stderrors "errors"
 	"reflect"
@@ -108,4 +109,43 @@ func assertConfigError(t *testing.T, err error, kind error) {
 	if !stderrors.As(err, &configErr) {
 		t.Fatalf("error = %v, want ConfigError", err)
 	}
+}
+
+func FuzzEndecDecode(f *testing.F) {
+	for _, input := range []string{
+		`{}`,
+		`null`,
+		`{"name":"Zenith","nested":{"ports":[8080,8081]},"enabled":true}`,
+		`{"message":"quote \" slash \\ newline \n","empty":null}`,
+		`{"count":9007199254740991,"ratio":1.5}`,
+		``,
+		`[]`,
+		`{"broken":[1,}`,
+		`{"duplicate":1,"duplicate":2}`,
+	} {
+		f.Add([]byte(input))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		codec := Endec{}
+		var decoded map[string]any
+		if err := codec.Decode(data, &decoded); err != nil {
+			assertConfigError(t, err, zenitherrors.ErrDecode)
+			return
+		}
+		encoded, err := codec.Encode(decoded)
+		if err != nil {
+			t.Fatalf("Encode() after successful Decode(): %v", err)
+		}
+		var roundTrip map[string]any
+		if err := codec.Decode(encoded, &roundTrip); err != nil {
+			t.Fatalf("Decode() of encoded values: %v", err)
+		}
+		reencoded, err := codec.Encode(roundTrip)
+		if err != nil {
+			t.Fatalf("Encode() of round-trip values: %v", err)
+		}
+		if !bytes.Equal(encoded, reencoded) {
+			t.Fatalf("round trip changed encoded values: %q != %q", encoded, reencoded)
+		}
+	})
 }

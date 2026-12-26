@@ -30,7 +30,10 @@ jobs:
       - name: Run race tests
         run: go test -race ./...
 
-      - name: Generate coverage
+      - name: Fuzz parsers
+        run: make fuzz
+
+      - name: Generate coverage and enforce 90% minimum
         run: make coverage
 
       - name: Upload coverage profile

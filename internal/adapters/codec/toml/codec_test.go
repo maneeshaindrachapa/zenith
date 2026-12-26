@@ -1,6 +1,7 @@
 package toml
 
 import (
+	"bytes"
 	stderrors "errors"
 	"reflect"
 	"strings"
@@ -168,4 +169,42 @@ ports = [8080, 8081]
 	if !ok || len(ports) != 2 {
 		t.Fatalf("ports = %#v, want two ports", connection["ports"])
 	}
+}
+
+func FuzzEndecDecode(f *testing.F) {
+	for _, input := range []string{
+		"",
+		"name = 'Zenith'\nports = [8080, 8081]\nenabled = true",
+		"[database]\nhost = 'localhost'\nport = 5432",
+		"[[services]]\nname = 'api'\n[[services]]\nname = 'worker'",
+		"ratio = nan\ndate = 2026-12-26T04:00:00Z",
+		"message = \"quote \\\" slash \\\\ newline \\n\"",
+		"broken = [1,",
+		"duplicate = 1\nduplicate = 2",
+	} {
+		f.Add([]byte(input))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		codec := Endec{}
+		var decoded map[string]any
+		if err := codec.Decode(data, &decoded); err != nil {
+			assertConfigError(t, err, zenitherrors.ErrDecode)
+			return
+		}
+		encoded, err := codec.Encode(decoded)
+		if err != nil {
+			t.Fatalf("Encode() after successful Decode(): %v", err)
+		}
+		var roundTrip map[string]any
+		if err := codec.Decode(encoded, &roundTrip); err != nil {
+			t.Fatalf("Decode() of encoded values: %v", err)
+		}
+		reencoded, err := codec.Encode(roundTrip)
+		if err != nil {
+			t.Fatalf("Encode() of round-trip values: %v", err)
+		}
+		if !bytes.Equal(encoded, reencoded) {
+			t.Fatalf("round trip changed encoded values: %q != %q", encoded, reencoded)
+		}
+	})
 }

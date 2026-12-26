@@ -1,6 +1,7 @@
 package yaml
 
 import (
+	"bytes"
 	stderrors "errors"
 	"reflect"
 	"strings"
@@ -161,4 +162,44 @@ services:
 	if !ok || len(services) != 1 {
 		t.Fatalf("services = %#v, want one service", got["services"])
 	}
+}
+
+func FuzzEndecDecode(f *testing.F) {
+	for _, input := range []string{
+		"",
+		"{}",
+		"name: Zenith\nports: [8080, 8081]\nenabled: true",
+		"base: &base {host: localhost}\nserver: {<<: *base, port: 8080}",
+		"ratio: .nan\ndate: 2026-12-26",
+		"message: |\n  hello\n  world\n",
+		"0: |\n\n 00",
+		"[]",
+		"broken: [1,",
+		"duplicate: 1\nduplicate: 2",
+	} {
+		f.Add([]byte(input))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		codec := Endec{}
+		var decoded map[string]any
+		if err := codec.Decode(data, &decoded); err != nil {
+			assertConfigError(t, err, zenitherrors.ErrDecode)
+			return
+		}
+		encoded, err := codec.Encode(decoded)
+		if err != nil {
+			t.Fatalf("Encode() after successful Decode(): %v", err)
+		}
+		var repeated map[string]any
+		if err := codec.Decode(data, &repeated); err != nil {
+			t.Fatalf("repeated Decode() returned error: %v", err)
+		}
+		reencoded, err := codec.Encode(repeated)
+		if err != nil {
+			t.Fatalf("Encode() of repeated decoded values: %v", err)
+		}
+		if !bytes.Equal(encoded, reencoded) {
+			t.Fatalf("repeated Decode() changed values: %q != %q", encoded, reencoded)
+		}
+	})
 }

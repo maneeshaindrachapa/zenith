@@ -2,6 +2,7 @@ package encoding
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"sort"
 	"sync"
@@ -148,4 +149,72 @@ func TestRegistryConcurrentAccess(t *testing.T) {
 	}
 	close(start)
 	workers.Wait()
+}
+
+func TestRegistryConcurrentEnumeration(t *testing.T) {
+	const writerCount, registrations = 4, 25
+	names := make([][]string, writerCount)
+	want := RegisteredFormats()
+	for writer := range names {
+		for i := range registrations {
+			format := fmt.Sprintf("concurrent-enumeration-%d-%d", writer, i)
+			names[writer] = append(names[writer], format)
+			want = append(want, format)
+		}
+	}
+	sort.Strings(want)
+	t.Cleanup(func() {
+		codecsMu.Lock()
+		defer codecsMu.Unlock()
+		for _, formats := range names {
+			for _, format := range formats {
+				delete(codecs, format)
+			}
+		}
+	})
+
+	start := make(chan struct{})
+	var workers sync.WaitGroup
+	for _, formats := range names {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			<-start
+			for _, format := range formats {
+				if err := Register(format, testCodec{}); err != nil {
+					t.Errorf("Register(%q): %v", format, err)
+					return
+				}
+			}
+		}()
+	}
+	workers.Add(1)
+	go func() {
+		defer workers.Done()
+		<-start
+		for range 100 {
+			snapshot := RegisteredFormats()
+			if !sort.StringsAreSorted(snapshot) {
+				t.Errorf("RegisteredFormats() returned unsorted formats: %v", snapshot)
+				return
+			}
+			for _, format := range snapshot {
+				if codec, err := CodecFor(format); err != nil || codec == nil {
+					t.Errorf("snapshot format %q has no codec: %v", format, err)
+					return
+				}
+			}
+		}
+	}()
+	close(start)
+	workers.Wait()
+
+	got := RegisteredFormats()
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("RegisteredFormats() = %v, want %v", got, want)
+	}
+	got[0] = "modified-snapshot"
+	if snapshot := RegisteredFormats(); !reflect.DeepEqual(snapshot, want) {
+		t.Fatalf("modifying a snapshot changed registry formats: %v", snapshot)
+	}
 }

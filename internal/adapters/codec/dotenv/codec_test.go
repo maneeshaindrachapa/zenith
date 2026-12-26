@@ -164,3 +164,39 @@ func TestEndecDecodeQuotedValuePreservesCause(t *testing.T) {
 		t.Fatalf("Decode() error = %v, want preserved quote error", err)
 	}
 }
+
+func FuzzEndecDecode(f *testing.F) {
+	for _, input := range []string{
+		"",
+		"# comment\nAPP_NAME=Zenith\nexport PORT=8080",
+		`MESSAGE="quote \" slash \\ newline \n"`,
+		"EMPTY=\nLITERAL='value'\nINLINE=value # literal",
+		"_KEY_1=value",
+		"KEY=first\nKEY=last",
+		"1INVALID=value",
+		"INVALID-KEY=value",
+		"BROKEN",
+		`KEY="unterminated`,
+	} {
+		f.Add([]byte(input))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		codec := Endec{}
+		var decoded map[string]any
+		if err := codec.Decode(data, &decoded); err != nil {
+			assertConfigError(t, err, zenitherrors.ErrDecode)
+			return
+		}
+		encoded, err := codec.Encode(decoded)
+		if err != nil {
+			t.Fatalf("Encode() after successful Decode(): %v", err)
+		}
+		var roundTrip map[string]any
+		if err := codec.Decode(encoded, &roundTrip); err != nil {
+			t.Fatalf("Decode() of encoded values: %v", err)
+		}
+		if !reflect.DeepEqual(decoded, roundTrip) {
+			t.Fatalf("round trip changed values: %#v != %#v", decoded, roundTrip)
+		}
+	})
+}
