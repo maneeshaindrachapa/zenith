@@ -373,7 +373,7 @@ load into the same target struct without application-level synchronization.
 ## Compatibility
 
 - **Minimum Go:** 1.26.1, declared in [go.mod](go.mod).
-- **CI coverage:** Linux with the Go version from go.mod. Other operating systems and newer Go versions are not covered by a CI matrix.
+- **CI matrix:** Linux, macOS, and Windows with the minimum Go version from go.mod and the latest stable Go release.
 - **Before 1.0:** minor releases may change the public API; patch releases are intended for compatible fixes.
 - **From 1.0:** semantic versioning requires a major release for breaking public API changes, a minor release for compatible features, and a patch release for compatible fixes.
 
@@ -401,18 +401,32 @@ revert, and autosquash messages are accepted.
 | `go test -race ./...` | Detect data races, including concurrent registry access. |
 | `go vet ./...` | Run Go static analysis. |
 | `golangci-lint run --timeout=5m ./...` | Run Go lint checks across all packages. |
+| `go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...` | Check reachable vulnerabilities with the current stable Go release. |
+| `go mod verify` | Verify downloaded dependencies against their checksums. |
+| `go mod tidy -diff` | Fail if go.mod or go.sum needs tidying, without modifying either file. |
 | `make coverage` | Generate coverage.out and fail below 90% exact statement coverage. |
 | `make fuzz` | Fuzz each of the four parsers for 10 seconds with two workers. |
 | `make fuzz FUZZ_TIME=1m` | Run a longer local fuzz campaign. |
 
-CI runs unit tests, `go vet`, and golangci-lint on every pull request and push
-to `main`. Formatting, commit-message hook tests, race detection, parser
-fuzzing, and the 90% coverage gate also remain enabled. The lint job runs
-independently of the test job.
+The [CI workflow](.github/workflows/ci.yml) runs on every pull request, push to
+`main`, and Monday at 06:00 UTC. It can also be started manually.
+
+- Unit tests, `go vet`, and race tests run on Linux, macOS, and Windows with
+  both the minimum Go version from `go.mod` and the latest stable Go release.
+  Windows race tests use a GCC compiler installed through MSYS2.
+- Formatting, commit-message hook tests, parser fuzzing, and the exact 90%
+  statement-coverage gate run on Linux with the minimum Go version.
+- Independent jobs run golangci-lint, `govulncheck`, and dependency integrity
+  checks. The vulnerability scan uses the current stable Go release.
+- All actions are pinned to full commit SHAs, checkout does not persist
+  credentials, and workflow permissions are limited to `contents: read`.
+- [Dependabot](.github/dependabot.yml) opens weekly update PRs for Go modules
+  and GitHub Actions. Pinned golangci-lint and govulncheck tool versions are
+  maintained separately.
 
 For matching local lint results, install golangci-lint **v2.16.0** using the
 [official installation instructions](https://golangci-lint.run/docs/welcome/install/local/).
-CI pins this version and uses the Go version declared in `go.mod`.
+The lint job pins this version and uses the Go version declared in `go.mod`.
 
 ### Project layout
 
