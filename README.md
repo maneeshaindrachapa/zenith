@@ -222,3 +222,7 @@ make fuzz
 counts rather than rounded percentages. Fuzz seeds also run with the normal test
 suite. `make fuzz` fuzzes JSON, YAML, TOML, and dotenv for 10 seconds each with
 two workers per format. For a longer local run, use `make fuzz FUZZ_TIME=1m`.
+
+## License
+
+Zenith is licensed under the [MIT License](LICENSE).
