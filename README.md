@@ -1,15 +1,4 @@
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist+Pixel&amp;family=Google+Sans+Code:ital,wght,MONO@0,300..800,1;1,300..800,1&amp;family=Roboto:ital,wght@0,100..900;1,100..900&amp;display=swap" rel="stylesheet">
-
-<style>
-  .zenith-docs { font-family: "Roboto", Arial, sans-serif; line-height: 1.6; }
-  .zenith-docs h1 { font-family: "Geist Pixel", "Courier New", monospace; }
-  .zenith-docs pre, .zenith-docs code { font-family: "Google Sans Code", ui-monospace, Consolas, monospace; }
-</style>
-
-<div class="zenith-docs">
-  <h1 align="center">Zenith</h1>
+<h1 align="center">Zenith</h1>
   <p align="center">Load configuration files into Go structs.</p>
   <p align="center">
     <a href="https://github.com/maneeshaindrachapa/zenith/actions/workflows/test-coverage.yml"><img src="https://github.com/maneeshaindrachapa/zenith/actions/workflows/test-coverage.yml/badge.svg" alt="test-coverage" /></a>
