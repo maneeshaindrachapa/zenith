@@ -9,7 +9,7 @@ case "$first_line" in
 		;;
 esac
 
-pattern='^(feat|fix|docs|test|refactor|chore|build|ci|perf|style|revert)(\([^()[:space:]]+\))?!?: [^[:space:]].*$'
+pattern='^(feat|fix|docs|test|ref|chore|build|ci|perf|style|revert)(\([^()[:space:]]+\))?!?: [^[:space:]].*$'
 
 if printf '%s\n' "$first_line" | grep -Eq "$pattern"; then
 	exit 0

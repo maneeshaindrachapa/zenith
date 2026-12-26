@@ -10,7 +10,7 @@ for message in \
 	'feat: add config loader' \
 	'fix(mapper): reject invalid values' \
 	'feat!: change the public API' \
-	'refactor(codec)!: change codec interface' \
+	'ref(codec)!: change codec interface' \
 	'docs: simplify the README' \
 	'ci: run race tests' \
 	'build: update dependencies' \
