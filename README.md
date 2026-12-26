@@ -12,6 +12,7 @@ editor: applications decide which settings users can change.
 
 [Quick start](#quick-start) |
 [Load and Decode](#load-and-decode) |
+[Environment overrides](#environment-overrides) |
 [File formats](#file-formats) |
 [Field mapping](#field-mapping) |
 [Validation](#validation) |
@@ -94,7 +95,7 @@ Zenith: port=8080 enabled=true timeout=5s
 | `zenith.Decode(data, format, &cfg, opts...)` | You already have the bytes and can name the format. |
 | `zenith.LoadSources(sources, &cfg, opts...)` | Merge ordered files and/or byte payloads before mapping. |
 
-Both functions require a non-nil pointer to a struct. They do not accept a map
+All three functions require a non-nil pointer to a struct. They do not accept a map
 as the target. The following snippets reuse `Config` from the quick start and
 run inside your application.
 
@@ -152,8 +153,40 @@ fmt.Println(cfg.Name, cfg.Port) // Zenith 9000
   Decoding or merging errors leave the target untouched. As with `Load`,
   mapping or validation errors may partially update it.
 
-`LoadSources` does not read process environment variables: an `env` source is
-dotenv-formatted data, not an environment override.
+### Environment overrides
+
+Process environment overrides are **disabled by default**. Enable them for
+`Load`, `Decode`, or `LoadSources` with a non-empty prefix:
+
+```go
+var cfg Config
+if err := zenith.Load("config.json", &cfg, zenith.WithEnvPrefix("APP")); err != nil {
+	log.Fatal(err)
+}
+```
+
+With `APP_NAME=production` and `APP_PORT=9000`, the environment values take
+precedence over the file. The prefix is matched exactly; `APP` and `APP_`
+both select names beginning with `APP_`. Nested fields use a double
+underscore: `APP_DATABASE__HOST` overrides `database.host`.
+
+- Each name segment matches a field name or its `zenith`, `json`, `env`, or
+  `mapstructure` alias, ignoring case, underscores, and hyphens. For example,
+  a field tagged `env:"SERVICE_PORT"` can be overridden by `APP_SERVICE_PORT`.
+- Unrecognized prefixed variables are ignored, including in strict mode.
+  Multiple environment names matching the same field, or conflicting object
+  and nested-field overrides, return `ErrInvalidValue`.
+- Values are strings and use the normal field conversions. For slice fields,
+  supply a JSON array, such as `APP_HOSTS='["one","two"]'`. Fields implementing
+  `encoding.TextUnmarshaler` receive the original string.
+- Overrides apply after all file and byte sources, but before defaults,
+  required checks, and validation. Empty strings follow the usual mapping
+  rules, including `WithPreserveExistingOnEmpty()`.
+- An empty prefix is invalid. The environment is read at load time; Zenith does
+  not modify it.
+
+An `env` byte or file source is dotenv-formatted data, not a process
+environment override.
 
 ## File formats
 
@@ -196,8 +229,8 @@ TIMEOUT=5s
 ```
 
 Dotenv values are strings that the mapper converts to the target field types.
-Zenith reads the file; it does not read or modify the process's environment
-variables. Single quotes and inline `#` text in unquoted values are literal.
+Reading a dotenv file does not itself read or modify the process environment.
+Single quotes and inline `#` text in unquoted values are literal.
 Double-quoted values must be complete Go-quoted strings, without trailing comments.
 
 ## Field mapping
@@ -417,8 +450,7 @@ load into the same target struct without application-level synchronization.
 - **From 1.0:** semantic versioning requires a major release for breaking public API changes, a minor release for compatible features, and a patch release for compatible fixes.
 
 Pin a released version in your application's go.mod and review release notes
-before upgrading. Zenith does not provide file watching, automatic reloads,
-or process-environment overrides.
+before upgrading. Zenith does not provide file watching or automatic reloads.
 
 ## Contributing
 

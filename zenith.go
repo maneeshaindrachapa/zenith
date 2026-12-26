@@ -117,6 +117,15 @@ func WithPreserveExistingOnEmpty() Option {
 	}
 }
 
+// WithEnvPrefix enables process-environment overrides for the given prefix.
+// An underscore is appended if absent; nested fields use double underscores.
+func WithEnvPrefix(prefix string) Option {
+	return func(opts *options) {
+		opts.mapper.Environment = true
+		opts.mapper.EnvironmentPrefix = prefix
+	}
+}
+
 // defaultLoader builds a loader with the standard adapters and mapping options.
 func defaultLoader(opts ...Option) config.Loader {
 	settings := options{}

@@ -26,6 +26,8 @@ type validator interface {
 type Options struct {
 	Strict                  bool
 	PreserveExistingOnEmpty bool
+	Environment             bool
+	EnvironmentPrefix       string
 }
 
 // Reflect maps decoded values into structs with reflection.
@@ -33,7 +35,8 @@ type Reflect struct {
 	Options Options
 }
 
-// MapToStruct copies values from data into the struct pointed to by target.
+// MapToStruct applies optional environment overrides, maps values and defaults,
+// then validates the struct pointed to by target.
 func (mapper Reflect) MapToStruct(data map[string]any, target any) error {
 	if target == nil {
 		return zenitherrors.NewInvalidTarget("target is nil")
@@ -47,6 +50,14 @@ func (mapper Reflect) MapToStruct(data map[string]any, target any) error {
 	structValue := targetValue.Elem()
 	if structValue.Kind() != reflect.Struct {
 		return zenitherrors.NewInvalidTarget("target must point to a struct")
+	}
+
+	if mapper.Options.Environment {
+		var err error
+		data, err = mergeEnvironment(data, structValue.Type(), mapper.Options.EnvironmentPrefix)
+		if err != nil {
+			return err
+		}
 	}
 
 	if err := mapper.fillStruct(data, structValue, ""); err != nil {
@@ -67,6 +78,8 @@ type mappedValue struct {
 	value any
 }
 
+// fillStruct maps exported fields, applies defaults and required checks, and
+// rejects unused keys when strict mapping is enabled.
 func (mapper Reflect) fillStruct(data map[string]any, structValue reflect.Value, path string) error {
 	values := make(map[string]mappedValue, len(data))
 	for key, value := range data {
@@ -124,6 +137,7 @@ func (mapper Reflect) fillStruct(data map[string]any, structValue reflect.Value,
 	return nil
 }
 
+// lookupFieldValue finds the first normalized field name or tag alias in values.
 func lookupFieldValue(values map[string]mappedValue, field reflect.StructField) (mappedValue, string, bool) {
 	for _, name := range fieldNames(field) {
 		key := normalizeKey(name)
@@ -135,6 +149,7 @@ func lookupFieldValue(values map[string]mappedValue, field reflect.StructField) 
 	return mappedValue{}, "", false
 }
 
+// fieldNames returns the field name and supported tag aliases, unless excluded.
 func fieldNames(field reflect.StructField) []string {
 	names := []string{field.Name}
 	for _, tag := range []string{"zenith", "json", "env", "mapstructure"} {
@@ -149,6 +164,7 @@ func fieldNames(field reflect.StructField) []string {
 	return names
 }
 
+// fieldDisplayName selects the field name used in error paths.
 func fieldDisplayName(field reflect.StructField) string {
 	for _, tag := range []string{"zenith", "json", "env", "mapstructure"} {
 		name := strings.Split(field.Tag.Get(tag), ",")[0]
@@ -162,6 +178,7 @@ func fieldDisplayName(field reflect.StructField) string {
 	return field.Name
 }
 
+// fieldRequired reports whether a supported tag marks the field as required.
 func fieldRequired(field reflect.StructField) bool {
 	if field.Tag.Get("required") == "true" {
 		return true
@@ -176,6 +193,7 @@ func fieldRequired(field reflect.StructField) bool {
 	return false
 }
 
+// normalizeKey trims whitespace and ignores case, underscores, and hyphens.
 func normalizeKey(key string) string {
 	key = strings.TrimSpace(strings.ToLower(key))
 	key = strings.ReplaceAll(key, "_", "")
@@ -183,6 +201,7 @@ func normalizeKey(key string) string {
 	return key
 }
 
+// joinPath appends a field name to a dot-separated error path.
 func joinPath(parent string, field string) string {
 	if parent == "" {
 		return field
@@ -190,6 +209,7 @@ func joinPath(parent string, field string) string {
 	return parent + "." + field
 }
 
+// unknownKeys returns sorted paths for input keys not consumed by mapping.
 func unknownKeys(values map[string]mappedValue, used map[string]struct{}, path string) []string {
 	unknown := make([]string, 0)
 	for key, item := range values {
@@ -202,11 +222,13 @@ func unknownKeys(values map[string]mappedValue, used map[string]struct{}, path s
 	return unknown
 }
 
+// isEmptyString reports whether value is an explicitly empty string.
 func isEmptyString(value any) bool {
 	text, ok := value.(string)
 	return ok && text == ""
 }
 
+// withPath attaches a field path to an error that does not already have one.
 func withPath(err error, path string) error {
 	var configErr *zenitherrors.ConfigError
 	if stderrors.As(err, &configErr) {
@@ -219,6 +241,8 @@ func withPath(err error, path string) error {
 	return &zenitherrors.ConfigError{Kind: zenitherrors.ErrInvalidValue, Operation: "map field", Path: path, CauseErr: err}
 }
 
+// assignValue converts and assigns a decoded value, recursively mapping
+// pointers, nested structs, and slices as needed.
 func (mapper Reflect) assignValue(target reflect.Value, value any, path string) error {
 	if !target.CanSet() {
 		return nil
@@ -306,6 +330,7 @@ func (mapper Reflect) assignValue(target reflect.Value, value any, path string) 
 	return nil
 }
 
+// valueCanConvertSafely excludes scalar conversions that require explicit parsing.
 func valueCanConvertSafely(target reflect.Value, source reflect.Value) bool {
 	if isScalarKind(target.Kind()) || isScalarKind(source.Kind()) {
 		return false
@@ -313,6 +338,7 @@ func valueCanConvertSafely(target reflect.Value, source reflect.Value) bool {
 	return true
 }
 
+// isScalarKind reports whether kind is a supported boolean, numeric, or string kind.
 func isScalarKind(kind reflect.Kind) bool {
 	switch kind {
 	case reflect.Bool,
@@ -326,6 +352,7 @@ func isScalarKind(kind reflect.Kind) bool {
 	}
 }
 
+// assignSlice converts each source element before assigning the completed slice.
 func (mapper Reflect) assignSlice(target reflect.Value, value any, path string) error {
 	source := reflect.ValueOf(value)
 	if !source.IsValid() || source.Kind() != reflect.Slice {
@@ -342,6 +369,7 @@ func (mapper Reflect) assignSlice(target reflect.Value, value any, path string) 
 	return nil
 }
 
+// toBool converts a boolean or a Go-formatted boolean string.
 func toBool(value any) (bool, error) {
 	switch v := value.(type) {
 	case bool:
@@ -357,6 +385,7 @@ func toBool(value any) (bool, error) {
 	}
 }
 
+// toInt converts supported signed integers, integral floats, or decimal strings.
 func toInt(value any, bits int) (int64, error) {
 	switch v := value.(type) {
 	case int:
@@ -385,6 +414,7 @@ func toInt(value any, bits int) (int64, error) {
 	}
 }
 
+// toUint converts supported unsigned integers, nonnegative integral floats, or decimal strings.
 func toUint(value any, bits int) (uint64, error) {
 	switch v := value.(type) {
 	case uint:
@@ -413,6 +443,7 @@ func toUint(value any, bits int) (uint64, error) {
 	}
 }
 
+// toFloat converts supported numeric values or numeric strings to a float.
 func toFloat(value any, bits int) (float64, error) {
 	switch v := value.(type) {
 	case float32:
@@ -434,6 +465,7 @@ func toFloat(value any, bits int) (float64, error) {
 	}
 }
 
+// toDuration converts duration strings or integral numeric values measured in nanoseconds.
 func toDuration(value any) (time.Duration, error) {
 	switch v := value.(type) {
 	case time.Duration:
