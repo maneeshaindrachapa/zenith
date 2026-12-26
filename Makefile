@@ -7,11 +7,29 @@ FUZZ_TIME ?= 10s
 BENCH_TIME ?= 1s
 BENCH_COUNT ?= 5
 
-.PHONY: test bench benchmark coverage check-coverage fuzz setup-hooks test-hooks
+.PHONY: test test-unit test-regression test-smoke test-race bench benchmark coverage check-coverage fuzz setup-hooks test-hooks
 
 test:
 	mkdir -p $(GOCACHE)
 	GOCACHE=$(GOCACHE) $(GO) test -cover ./...
+
+test-unit: test
+
+test-regression:
+	mkdir -p $(GOCACHE)
+	@set -e; tests=$$(GOCACHE=$(GOCACHE) $(GO) test -list '^TestRegression' ./...); \
+		printf '%s\n' "$$tests" | grep -q '^TestRegression' || { echo "No regression tests found" >&2; exit 1; }
+	GOCACHE=$(GOCACHE) $(GO) test -count=1 -v -run '^TestRegression' ./...
+
+test-smoke:
+	mkdir -p $(GOCACHE)
+	@set -e; tests=$$(GOCACHE=$(GOCACHE) $(GO) test -list '^TestSmoke' ./...); \
+		printf '%s\n' "$$tests" | grep -q '^TestSmoke' || { echo "No smoke tests found" >&2; exit 1; }
+	GOCACHE=$(GOCACHE) $(GO) test -count=1 -v -run '^TestSmoke' ./...
+
+test-race:
+	mkdir -p $(GOCACHE)
+	GOCACHE=$(GOCACHE) $(GO) test -race -count=1 ./...
 
 benchmark:
 	mkdir -p $(GOCACHE)

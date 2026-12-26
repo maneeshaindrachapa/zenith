@@ -107,8 +107,8 @@ func TestMapSourcesToStructRejectsUnknownAndInvalidTargets(t *testing.T) {
 	})
 }
 
-// TestMapSourcesToStructSkipsUnexportedAliases checks that private fields do not shadow exported aliases.
-func TestMapSourcesToStructSkipsUnexportedAliases(t *testing.T) {
+// TestRegressionMapSourcesToStructSkipsUnexportedAliases checks that private fields do not shadow exported aliases.
+func TestRegressionMapSourcesToStructSkipsUnexportedAliases(t *testing.T) {
 	type config struct {
 		private string
 		Name    string `json:"private"`

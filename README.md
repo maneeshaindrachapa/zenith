@@ -468,6 +468,10 @@ revert, and autosquash messages are accepted.
 | Command | Purpose |
 | --- | --- |
 | `make test` | Run all Go tests, including fuzz seeds. |
+| `make test-unit` | Run the same full Go test suite as `make test`; it also includes regression and smoke tests. |
+| `make test-regression` | Run tests named `TestRegression...` across all packages, without using cached results; fail if none exist. |
+| `make test-smoke` | Run tests named `TestSmoke...` across all packages, without using cached results; fail if none exist. |
+| `make test-race` | Run all Go tests with the race detector, without using cached results. |
 | `make benchmark` | Run benchmarks five times, reporting time and allocations. |
 | `make test-hooks` | Check the commit-message hook. |
 | `go test -race ./...` | Detect data races, including concurrent registry access. |
