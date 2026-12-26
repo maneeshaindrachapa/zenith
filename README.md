@@ -2,7 +2,7 @@
 
 Load configuration files into Go structs.
 
-[![CI](https://github.com/maneeshaindrachapa/zenith/actions/workflows/ci.yml/badge.svg)](https://github.com/maneeshaindrachapa/zenith/actions/workflows/ci.yml)
+[![CI](https://github.com/maneeshaindrachapa/zenith/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/maneeshaindrachapa/zenith/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/maneeshaindrachapa/zenith)](https://github.com/maneeshaindrachapa/zenith/blob/main/LICENSE)
 
 Zenith is a Go library for reading JSON, YAML, TOML, and dotenv files.
