@@ -397,6 +397,7 @@ revert, and autosquash messages are accepted.
 | Command | Purpose |
 | --- | --- |
 | `make test` | Run all Go tests, including fuzz seeds. |
+| `make benchmark` | Run benchmarks five times, reporting time and allocations. |
 | `make test-hooks` | Check the commit-message hook. |
 | `go test -race ./...` | Detect data races, including concurrent registry access. |
 | `go vet ./...` | Run Go static analysis. |
@@ -407,6 +408,12 @@ revert, and autosquash messages are accepted.
 | `make coverage` | Generate coverage.out and fail below 90% exact statement coverage. |
 | `make fuzz` | Fuzz each of the four parsers for 10 seconds with two workers. |
 | `make fuzz FUZZ_TIME=1m` | Run a longer local fuzz campaign. |
+
+Benchmarks cover flat JSON, YAML, TOML, and dotenv decoding and file loading;
+larger nested JSON, YAML, and TOML decoding; and concurrent codec lookup.
+Run `make benchmark BENCH_TIME=100ms BENCH_COUNT=1` for a quick check.
+Compare repeated results with `benchstat` on the same machine and Go version.
+Run benchmarks without the race detector; race tests are a separate check.
 
 The [CI workflow](.github/workflows/ci.yml) runs on every pull request, push to
 `main`, and Monday at 00:00 UTC. It can also be started manually.

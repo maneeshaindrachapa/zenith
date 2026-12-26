@@ -4,12 +4,18 @@ COVERAGE_PROFILE ?= coverage.out
 COVERPKG ?= ./...
 COVERAGE_THRESHOLD ?= 90
 FUZZ_TIME ?= 10s
+BENCH_TIME ?= 1s
+BENCH_COUNT ?= 5
 
-.PHONY: test coverage check-coverage fuzz setup-hooks test-hooks
+.PHONY: test bench benchmark coverage check-coverage fuzz setup-hooks test-hooks
 
 test:
 	mkdir -p $(GOCACHE)
 	GOCACHE=$(GOCACHE) $(GO) test -cover ./...
+
+benchmark:
+	mkdir -p $(GOCACHE)
+	GOCACHE=$(GOCACHE) $(GO) test -run '^$$' -bench . -benchmem -benchtime=$(BENCH_TIME) -count=$(BENCH_COUNT) ./...
 
 coverage:
 	mkdir -p $(GOCACHE)
